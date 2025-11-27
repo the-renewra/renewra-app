@@ -154,7 +154,7 @@ export async function saveUserData(data: UserData): Promise<void> {
 export async function initializeUser(name: string, preferences: UserPreferences): Promise<UserData> {
   const userData: UserData = {
     id: crypto.randomUUID(),
-    name,
+    name: name || 'Renewra Member',
     sparks: 0,
     level: 1,
     xp: 0,
