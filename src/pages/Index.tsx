@@ -1,14 +1,27 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '@/contexts/AppContext';
+import Landing from './Landing';
 
 const Index = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+  const navigate = useNavigate();
+  const { user, isLoading } = useApp();
+
+  useEffect(() => {
+    if (!isLoading && user?.onboardingComplete) {
+      navigate('/home');
+    }
+  }, [user, isLoading, navigate]);
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="animate-pulse text-2xl text-primary">Loading...</div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  return <Landing />;
 };
 
 export default Index;
