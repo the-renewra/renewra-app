@@ -50,7 +50,7 @@ export default function Profile() {
         <div className="max-w-lg mx-auto text-center">
           <PhoenixMascot level={user.level} size="lg" />
           <h1 className="text-2xl font-bold text-foreground mt-4">{user.name}</h1>
-          <p className="text-muted-foreground">Level {user.level} Resetter</p>
+          <p className="text-muted-foreground">Level {user.level} Renewra Member</p>
           <div className="flex justify-center mt-4">
             <SparkCounter count={user.sparks} />
           </div>
@@ -126,7 +126,7 @@ export default function Profile() {
 
         {/* Version */}
         <p className="text-center text-sm text-muted-foreground">
-          Reset v1.0.0
+          Renewra v1.0.0
         </p>
       </main>
 

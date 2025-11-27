@@ -33,12 +33,12 @@ const features = [
 
 const testimonials = [
   {
-    text: "Reset helped me build a morning routine that actually sticks!",
+    text: "Renewra helped me build a morning routine that actually sticks!",
     author: "Sarah K.",
     stat: "30-day streak",
   },
   {
-    text: "Joined 50K in the Ramadan Reset challenge. Life-changing!",
+    text: "Joined 50K in the Ramadan Renewra challenge. Life-changing!",
     author: "Ahmed M.",
     stat: "Level 12",
   },
@@ -285,14 +285,14 @@ export default function Landing() {
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <SparkIcon size="sm" animated={false} />
-            <span className="font-semibold text-foreground">Reset</span>
+            <span className="font-semibold text-foreground">Renewra</span>
           </div>
           <div className="flex items-center gap-6">
             <a href="#" className="hover:text-foreground transition-colors">Privacy</a>
             <a href="#" className="hover:text-foreground transition-colors">Terms</a>
             <a href="#" className="hover:text-foreground transition-colors">Support</a>
           </div>
-          <p>© 2024 Reset. All rights reserved.</p>
+          <p>© 2024 Renewra. All rights reserved.</p>
         </div>
       </footer>
     </div>

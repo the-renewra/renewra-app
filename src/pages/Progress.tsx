@@ -24,8 +24,8 @@ export default function Progress() {
     if (!user) return;
     
     const shareData = {
-      title: 'Reset Progress',
-      text: `I sparked Level ${user.level} in Reset! 🔥 Join me in the seasonal reset challenge. #SeasonalReset #Reset`,
+      title: 'Renewra Progress',
+      text: `I sparked Level ${user.level} in Renewra! 🔥 Join me in the seasonal reset challenge. #SeasonalReset #Renewra`,
       url: window.location.origin,
     };
 

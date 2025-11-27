@@ -20,7 +20,7 @@ interface Question {
 const questions: Question[] = [
   {
     id: 'resetCycle',
-    title: 'What brings you to Reset?',
+    title: 'What brings you to Renewra?',
     subtitle: 'Choose your primary reset cycle',
     type: 'single',
     options: [
@@ -119,7 +119,7 @@ export default function Onboarding() {
           notificationsEnabled: true,
           theme: 'autumn',
         };
-        await initializeNewUser(answers.name || 'Resetter', preferences);
+        await initializeNewUser(answers.name || 'Member', preferences);
         navigate('/home');
       } catch (error) {
         console.error('Failed to create user:', error);
