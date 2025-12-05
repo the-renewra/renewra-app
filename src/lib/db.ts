@@ -1,4 +1,28 @@
+// Atomic clear of all IndexedDB stores for cache reset
+export async function clearAllData(): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(['userData', 'routines', 'progress', 'rewards', 'seasonalPacks'], 'readwrite');
+  await Promise.all([
+    tx.objectStore('userData').clear(),
+    tx.objectStore('routines').clear(),
+    tx.objectStore('progress').clear(),
+    tx.objectStore('rewards').clear(),
+    tx.objectStore('seasonalPacks').clear(),
+  ]);
+  await tx.done;
+}
+
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
+import {
+  UserDataSchema,
+  validateUserData,
+  validateProfile,
+  validateRoutine,
+  validateReward,
+  validateProgress
+} from './validation';
+// Feature flag: enable atomic contract validation
+const ATOMIC_CONTRACT_VALIDATION = true;
 
 interface ResetDB extends DBSchema {
   userData: {
@@ -141,32 +165,44 @@ export async function getDB(): Promise<IDBPDatabase<ResetDB>> {
 }
 
 // User Data Operations
+
 export async function getUserData(): Promise<UserData | undefined> {
   const db = await getDB();
-  return db.get('userData', 'current');
+  const data = await db.get('userData', 'current');
+  if (ATOMIC_CONTRACT_VALIDATION && data) {
+    return validateUserData(data);
+  }
+  return data;
 }
+
 
 export async function saveUserData(data: UserData): Promise<void> {
   const db = await getDB();
-  await db.put('userData', data, 'current');
+  const toSave = ATOMIC_CONTRACT_VALIDATION ? validateUserData(data) : data;
+  await db.put('userData', toSave, 'current');
 }
 
+
 export async function initializeUser(name: string, preferences: UserPreferences): Promise<UserData> {
-  const userData: UserData = {
+  // Ensure routines, rewards, progress arrays, and profile object are present for contract validation
+  const routines = await getRoutines();
+  const rewards = await getRewards();
+  const now = new Date().toISOString();
+  const profile = {
     id: crypto.randomUUID(),
     name: name || 'Renewra Member',
-    sparks: 0,
-    level: 1,
-    xp: 0,
-    currentStreak: 0,
-    longestStreak: 0,
-    lastActiveDate: new Date().toISOString().split('T')[0],
-    preferences,
+    email: 'user@renewra.local', // valid placeholder email
+    avatarUrl: 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name || 'Renewra'), // valid placeholder avatar
     onboardingComplete: true,
-    createdAt: new Date().toISOString(),
+  };
+  const userData: any = {
+    profile,
+    routines: Array.isArray(routines) ? routines : [],
+    rewards: Array.isArray(rewards) ? rewards : [],
+    progress: [],
   };
   await saveUserData(userData);
-  return userData;
+  return ATOMIC_CONTRACT_VALIDATION ? validateUserData(userData) : userData;
 }
 
 // Routine Operations

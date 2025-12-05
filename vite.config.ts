@@ -9,6 +9,24 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+        secure: false,
+        // When the backend is down the dev proxy will call this and we return a clear 502 text response
+        onError: (err: any, req: any, res: any) => {
+          try {
+            if (res && !res.headersSent) {
+              res.writeHead(502, { 'Content-Type': 'text/plain' });
+              res.end('Dev proxy: backend unreachable (502)');
+            }
+          } catch (e) {
+            // swallow - don't crash the proxy
+          }
+        },
+      },
+    },
   },
   plugins: [
     react(),

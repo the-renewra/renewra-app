@@ -91,6 +91,9 @@ export default function Landing() {
     }
   };
 
+  const handleStartReset = () => {
+    navigate('/onboarding');
+  };
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       <SeasonalParticles />
@@ -155,7 +158,7 @@ export default function Landing() {
             <Button
               variant="hero"
               size="xl"
-              onClick={() => navigate('/onboarding')}
+              onClick={handleStartReset}
               className="w-full sm:w-auto"
             >
               Start Your Reset

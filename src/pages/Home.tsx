@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Navigation } from '@/components/Navigation';
 import { RoutineCard } from '@/components/RoutineCard';
@@ -6,17 +6,23 @@ import { SparkCounter } from '@/components/SparkIcon';
 import { MiniStreak } from '@/components/StreakDisplay';
 import { LevelProgress } from '@/components/LevelProgress';
 import { PhoenixMascot } from '@/components/PhoenixMascot';
+import { CentralErrorBoundary } from '@/components/CentralErrorBoundary';
 import { BadgeUnlock } from '@/components/BadgeUnlock';
+import { HomeSkeleton } from '@/components/skeletons/HomeSkeleton';
 import { useApp } from '@/contexts/AppContext';
 import { Routine } from '@/lib/db';
 import { cn } from '@/lib/utils';
+import { useClerk } from '@clerk/clerk-react';
+import { toast } from '@/components/ui/sonner';
 
 export default function Home() {
-  const { user, routines, completeRoutine, isLoading } = useApp();
+  const { user, routines, completeRoutine, isLoading, refreshData, clearCacheAndRefresh, profileIssue } = useApp();
   const [activeRoutine, setActiveRoutine] = useState<Routine | null>(null);
   const [showBadge, setShowBadge] = useState(false);
   const [unlockedBadge, setUnlockedBadge] = useState<{ title: string; description: string; icon: string } | null>(null);
   const [filter, setFilter] = useState<string>('all');
+  const [error, setError] = useState<string | null>(null);
+  const { signOut } = useClerk();
 
   // Keyboard navigation
   useEffect(() => {
@@ -34,20 +40,46 @@ export default function Home() {
   };
 
   const handleCompleteRoutine = async (routineId: string) => {
-    await completeRoutine(routineId);
-    setActiveRoutine(null);
-    
-    // Check for badge unlocks (simplified logic)
-    const completedCount = routines.filter(r => r.completed).length + 1;
-    if (completedCount === 5) {
-      setUnlockedBadge({
-        title: 'First Steps',
-        description: 'Completed 5 routines!',
-        icon: '🌟',
-      });
-      setShowBadge(true);
+    try {
+      await completeRoutine(routineId);
+      setActiveRoutine(null);
+      // Check for badge unlocks (simplified logic)
+      const completedCount = routines.filter(r => r.completed).length + 1;
+      if (completedCount === 5) {
+        setUnlockedBadge({
+          title: 'First Steps',
+          description: 'Completed 5 routines!',
+          icon: '🌟',
+        });
+        setShowBadge(true);
+      }
+    } catch (err: any) {
+      setError('Failed to complete routine. Please try again.');
+      toast.error('Failed to complete routine. Please try again.');
     }
   };
+
+  // Robust data load with error handling
+  const loadData = useCallback(async () => {
+    setError(null);
+    try {
+      await refreshData();
+    } catch (err: any) {
+      if (err?.message?.includes('sign in')) {
+        setError('Session expired. Please log in again.');
+      } else {
+        setError('Failed to load dashboard data. Please check your connection and try again.');
+      }
+      toast.error('Failed to load dashboard data.');
+    }
+  }, [refreshData]);
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      // If user is null after loading, likely session expired or fetch failed
+      setError('Session expired or failed to load user. Please log in again.');
+    }
+  }, [isLoading, user]);
 
   const filteredRoutines = routines.filter(routine => {
     if (filter === 'all') return true;
@@ -57,21 +89,51 @@ export default function Home() {
   const incompleteRoutines = filteredRoutines.filter(r => !r.completed);
   const completedRoutines = filteredRoutines.filter(r => r.completed);
 
+
   if (isLoading) {
+    return <HomeSkeleton />;
+  }
+
+  if (profileIssue) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-        >
-          <PhoenixMascot level={1} size="lg" showLevel={false} />
-        </motion.div>
-      </div>
+      <CentralErrorBoundary
+        error={profileIssue.message}
+        onRetry={loadData}
+        onReonboard={profileIssue.status === 403 || profileIssue.status === 404 ? () => { window.location.href = '/onboarding'; } : undefined}
+        onLogout={profileIssue.status === 401 ? async () => { await signOut(); window.location.href = '/auth'; } : undefined}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
     );
   }
 
+  if (error) {
+    return (
+      <CentralErrorBoundary
+        error={error}
+        onRetry={loadData}
+        onReonboard={() => { window.location.href = '/onboarding'; }}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+        onLogout={async () => { await signOut(); window.location.href = '/auth'; }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
+
+
+  // Robust fallback: if user is missing, try to reload from Clerk or IndexedDB
   if (!user) {
-    return null; // Will redirect via router
+    return (
+      <CentralErrorBoundary
+        error="Session expired or failed to load user. Please log in again."
+        onRetry={() => window.location.reload()}
+        onLogout={async () => { window.location.href = '/auth'; }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
   }
 
   const greeting = () => {

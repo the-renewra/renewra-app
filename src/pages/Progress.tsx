@@ -1,24 +1,86 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Share2, TrendingUp, Target, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Navigation } from '@/components/Navigation';
 import { PhoenixMascot } from '@/components/PhoenixMascot';
+import { CentralErrorBoundary } from '@/components/CentralErrorBoundary';
 import { SparkCounter } from '@/components/SparkIcon';
 import { StreakDisplay } from '@/components/StreakDisplay';
 import { LevelProgress } from '@/components/LevelProgress';
+import { ProgressSkeleton } from '@/components/skeletons/ProgressSkeleton';
 import { useApp } from '@/contexts/AppContext';
 import { getProgressHistory, ProgressEntry } from '@/lib/db';
 import { cn } from '@/lib/utils';
+import { useClerk } from '@clerk/clerk-react';
+import { toast } from '@/components/ui/sonner';
 
 export default function Progress() {
-  const { user, routines } = useApp();
+  const { user, routines, isLoading, refreshData, clearCacheAndRefresh, profileIssue } = useApp();
+  const { signOut } = useClerk();
   const [history, setHistory] = useState<ProgressEntry[]>([]);
   const [selectedTab, setSelectedTab] = useState<'overview' | 'stats' | 'map'>('overview');
+  const [error, setError] = useState<string | null>(null);
+
+  // Robust data load with error handling
+  const loadData = useCallback(async () => {
+    setError(null);
+    try {
+      await refreshData();
+      getProgressHistory(30).then(setHistory);
+    } catch (err: any) {
+      if (err?.message?.includes('sign in')) {
+        setError('Session expired. Please log in again.');
+      } else {
+        setError('Failed to load progress. Please check your connection and try again.');
+      }
+      toast.error('Failed to load progress.');
+    }
+  }, [refreshData]);
 
   useEffect(() => {
-    getProgressHistory(30).then(setHistory);
-  }, []);
+    if (!isLoading && !user) {
+      setError('Session expired or failed to load user. Please log in again.');
+    } else if (!isLoading) {
+      getProgressHistory(30).then(setHistory);
+    }
+  }, [isLoading, user]);
+
+  if (isLoading) {
+    return <ProgressSkeleton />;
+  }
+
+  if (profileIssue) {
+    return (
+      <CentralErrorBoundary
+        error={profileIssue.message}
+        onRetry={loadData}
+        onReonboard={profileIssue.status === 403 || profileIssue.status === 404 ? () => { window.location.href = '/onboarding'; } : undefined}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+        onLogout={profileIssue.status === 401 ? async () => { await signOut(); window.location.href = '/auth'; } : undefined}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
+
+  if (error) {
+    return (
+      <CentralErrorBoundary
+        error={error}
+        onRetry={loadData}
+        onReonboard={() => { window.location.href = '/onboarding'; }}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+        onLogout={async () => { await signOut(); window.location.href = '/auth'; }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
+
+  if (!user) {
+    return null; // Will redirect via router
+  }
 
   const handleShare = async () => {
     if (!user) return;

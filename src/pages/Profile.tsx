@@ -1,46 +1,102 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Settings, Bell, Palette, Download, LogOut, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Navigation } from '@/components/Navigation';
 import { PhoenixMascot } from '@/components/PhoenixMascot';
+import { CentralErrorBoundary } from '@/components/CentralErrorBoundary';
 import { SparkCounter } from '@/components/SparkIcon';
 import { useApp } from '@/contexts/AppContext';
+import { useClerk } from '@clerk/clerk-react';
 import { cn } from '@/lib/utils';
+import { toast } from '@/components/ui/sonner';
 
 export default function Profile() {
-  const { user } = useApp();
+  const { user, isLoading, refreshData, clearCacheAndRefresh, profileIssue } = useApp();
+  const { signOut } = useClerk();
   const [showSettings, setShowSettings] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!user) return null;
+  // Robust data load with error handling
+  const loadData = useCallback(async () => {
+    setError(null);
+    try {
+      await refreshData();
+    } catch (err: any) {
+      if (err?.message?.includes('sign in')) {
+        setError('Session expired. Please log in again.');
+      } else {
+        setError('Failed to load profile. Please check your connection and try again.');
+      }
+      toast.error('Failed to load profile.');
+    }
+  }, [refreshData]);
 
-  const menuItems = [
-    {
-      icon: Bell,
-      label: 'Notifications',
-      value: user.preferences.notificationsEnabled ? 'On' : 'Off',
-      action: () => {},
-    },
-    {
-      icon: Palette,
-      label: 'Theme',
-      value: user.preferences.theme.charAt(0).toUpperCase() + user.preferences.theme.slice(1),
-      action: () => {},
-    },
-    {
-      icon: Download,
-      label: 'Install App',
-      value: '',
-      action: async () => {
-        // PWA install prompt would be triggered here
-      },
-    },
-  ];
+  if (profileIssue) {
+    return (
+      <CentralErrorBoundary
+        error={profileIssue.message}
+        onRetry={loadData}
+        onReonboard={profileIssue.status === 403 || profileIssue.status === 404 ? () => { window.location.href = '/onboarding'; } : undefined}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+        onLogout={profileIssue.status === 401 ? async () => { await signOut(); window.location.href = '/auth'; } : undefined}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
+
+  if (!user || !user.preferences) {
+    return (
+      <CentralErrorBoundary
+        error={!user ? "Session expired or failed to load user. Please log in again." : "Profile data incomplete. Please retry, re-onboard, or logout."}
+        onRetry={loadData}
+        onReonboard={() => { window.location.href = '/onboarding'; }}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+        onLogout={async () => { await signOut(); window.location.href = '/auth'; }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      setError('Session expired or failed to load user. Please log in again.');
+    }
+  }, [isLoading, user]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
+        >
+          <PhoenixMascot level={1} size="lg" showLevel={false} />
+        </motion.div>
+      </div>
+    );
+  }
+
+    if (error) {
+      return (
+        <CentralErrorBoundary
+          error={error}
+          onRetry={loadData}
+          onReonboard={() => { window.location.href = '/onboarding'; }}
+          onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+          onLogout={async () => { await signOut(); window.location.href = '/auth'; }}
+        >
+          <PhoenixMascot level={1} size="lg" showLevel={false} />
+        </CentralErrorBoundary>
+      );
+    }
 
   const stats = [
-    { label: 'Member since', value: new Date(user.createdAt).toLocaleDateString() },
-    { label: 'Reset Cycle', value: user.preferences.resetCycle.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') },
-    { label: 'Intensity', value: ['Gentle', 'Easy', 'Moderate', 'Challenging', 'Intense'][user.preferences.intensity - 1] },
+    { label: 'Member since', value: user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '' },
+    { label: 'Reset Cycle', value: user.preferences?.resetCycle ? user.preferences.resetCycle.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '' },
+    { label: 'Intensity', value: user.preferences?.intensity ? ['Gentle', 'Easy', 'Moderate', 'Challenging', 'Intense'][user.preferences.intensity - 1] : '' },
   ];
 
   return (
@@ -63,7 +119,7 @@ export default function Profile() {
         <section className="bg-card rounded-2xl p-6 shadow-card">
           <h2 className="font-bold text-foreground mb-4">Focus Areas</h2>
           <div className="flex flex-wrap gap-2">
-            {user.preferences.focusAreas.map(area => (
+            {user.preferences.focusAreas && user.preferences.focusAreas.map(area => (
               <span
                 key={area}
                 className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium capitalize"
@@ -118,9 +174,10 @@ export default function Profile() {
           <Button
             variant="outline"
             className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={() => signOut()}
           >
             <LogOut className="w-4 h-4 mr-2" />
-            Reset All Data
+            Sign Out
           </Button>
         </section>
 

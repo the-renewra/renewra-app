@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { ensurePath } from '@/utils/svg';
 
 interface SparkIconProps {
   size?: 'sm' | 'md' | 'lg';
@@ -46,11 +47,11 @@ export function SparkIcon({ size = 'md', animated = true, className }: SparkIcon
         />
         {/* Wings */}
         <path
-          d="M6 10 Q3 8 4 5 Q7 7 8 10"
+          d={ensurePath('M6 10 Q3 8 4 5 Q7 7 8 10')}
           className="fill-spark-glow/60"
         />
         <path
-          d="M18 10 Q21 8 20 5 Q17 7 16 10"
+          d={ensurePath('M18 10 Q21 8 20 5 Q17 7 16 10')}
           className="fill-spark-glow/60"
         />
         {/* Head */}
@@ -90,7 +91,7 @@ export function SparkCounter({ count, showLabel = true, size = 'md' }: SparkCoun
     md: 'text-base',
     lg: 'text-lg',
   };
-
+  const safeCount = typeof count === 'number' && !isNaN(count) ? count : 0;
   return (
     <motion.div
       className="flex items-center gap-2 bg-card/80 backdrop-blur-sm rounded-full px-3 py-1.5 shadow-card"
@@ -99,7 +100,7 @@ export function SparkCounter({ count, showLabel = true, size = 'md' }: SparkCoun
     >
       <SparkIcon size={size} />
       <span className={cn('font-bold text-foreground', textSizes[size])}>
-        {count.toLocaleString()}
+        {safeCount.toLocaleString()}
       </span>
       {showLabel && (
         <span className="text-muted-foreground text-xs">Sparks</span>

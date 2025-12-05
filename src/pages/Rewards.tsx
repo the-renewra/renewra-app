@@ -1,30 +1,67 @@
 import { useState } from 'react';
+import { useClerk } from '@clerk/clerk-react';
+import { toast } from '@/components/ui/sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CentralErrorBoundary } from '@/components/CentralErrorBoundary';
 import { Navigation } from '@/components/Navigation';
 import { SparkCounter, SparkIcon } from '@/components/SparkIcon';
 import { BadgeUnlock } from '@/components/BadgeUnlock';
+import { PhoenixMascot } from '@/components/PhoenixMascot';
 import { useApp } from '@/contexts/AppContext';
 import { Reward } from '@/lib/db';
 import { cn } from '@/lib/utils';
+import { RewardsSkeleton } from '@/components/skeletons/RewardsSkeleton';
+
 
 export default function Rewards() {
-  const { user, rewards, unlockReward } = useApp();
+  const { user, rewards, unlockReward, clearCacheAndRefresh, profileIssue, isLoading } = useApp();
   const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
   const [unlockedReward, setUnlockedReward] = useState<Reward | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { signOut } = useClerk();
 
-  if (!user) return null;
+  if (isLoading) {
+    return <RewardsSkeleton />;
+  }
+
+  if (profileIssue) {
+    return (
+      <CentralErrorBoundary
+        error={profileIssue.message}
+        onReonboard={profileIssue.status === 403 || profileIssue.status === 404 ? () => { window.location.href = '/onboarding'; } : undefined}
+        onLogout={profileIssue.status === 401 ? async () => { await signOut(); window.location.href = '/auth'; } : undefined}
+        onRetry={() => window.location.reload()}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
+
+  if (!user) {
+    return (
+      <CentralErrorBoundary
+        error="Session expired or failed to load user. Please log in again."
+        onRetry={() => window.location.reload()}
+        onReonboard={() => { window.location.href = '/onboarding'; }}
+        onClearCache={async () => { if (window.confirm('Clear all local cache and reload?')) { await clearCacheAndRefresh(); } }}
+        onLogout={async () => { await signOut(); window.location.href = '/auth'; }}
+      >
+        <PhoenixMascot level={1} size="lg" showLevel={false} />
+      </CentralErrorBoundary>
+    );
+  }
 
   const handleRewardClick = (reward: Reward) => {
     if (reward.unlocked) return;
+    setError(null);
     setSelectedReward(reward);
     setShowConfirm(true);
-    setError(null);
   };
 
   const handleUnlock = async () => {
@@ -58,13 +95,11 @@ export default function Rewards() {
 
   const RewardCard = ({ reward }: { reward: Reward }) => {
     const canAfford = user.sparks >= reward.cost;
-    
     return (
       <motion.button
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         onClick={() => handleRewardClick(reward)}
-        disabled={reward.unlocked}
         className={cn(
           'relative bg-card rounded-2xl p-4 shadow-card text-center transition-all duration-200',
           reward.unlocked && 'ring-2 ring-success',
@@ -86,10 +121,8 @@ export default function Rewards() {
 
         {/* Icon */}
         <div className="text-4xl mb-2">{reward.icon}</div>
-        
         {/* Title */}
         <h3 className="font-semibold text-foreground text-sm mb-1">{reward.title}</h3>
-        
         {/* Cost */}
         {!reward.unlocked && (
           <div className="flex items-center justify-center gap-1 mt-2">
